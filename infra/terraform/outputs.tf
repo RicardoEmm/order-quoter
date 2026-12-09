@@ -5,5 +5,12 @@ output "api_url" {
 
 output "health_url" {
   description = "Endopoint to check health"
-  value       = "${aws_apigatewayv2_stage.dev.invoke_url}/health"
+  value = [
+    for name, route in local.lambda_routes : {
+      name   = name
+      method = route.method
+      path   = route.path
+      url    = "${aws_apigatewayv2_stage.dev.invoke_url}${route.path}"
+    }
+  ]
 }

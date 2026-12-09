@@ -22,7 +22,7 @@ resource "aws_apigatewayv2_route" "this" {
   for_each = local.lambda_routes
 
   api_id    = aws_apigatewayv2_api.orders.id
-  route_key = each.value
+  route_key = "${each.value.method} ${each.value.path}"
   target    = "integrations/${aws_apigatewayv2_integration.this[each.key].id}"
 }
 
