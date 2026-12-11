@@ -1,12 +1,40 @@
 resource "aws_apigatewayv2_api" "orders" {
   name          = "${local.prefix}-apw"
   protocol_type = "HTTP"
+
+  cors_configuration {
+    allow_origins = ["*"]
+    allow_methods = ["GET", "POST", "OPTIONS"]
+    allow_headers = ["Content-Type"]
+    max_age       = 300
+  }
 }
 
 resource "aws_apigatewayv2_stage" "dev" {
   api_id      = aws_apigatewayv2_api.orders.id
   name        = "dev"
   auto_deploy = true
+
+  default_route_settings {
+    throttling_rate_limit  = 10
+    throttling_burst_limit = 20
+  }
+
+  access_log_settings {
+    destination_arn = aws_cloudwatch_log_group.api_access.arn
+
+    format = jsonencode({
+      requestId       = "$context.requestId"
+      requestTime     = "$context.requestTime"
+      ip              = "$context.identity.sourceIp"
+      httpMethod      = "$context.httpMethod"
+      routeKey        = "$context.routeKey"
+      status          = "$context.status"
+      responseLength  = "$context.responseLength"
+      latencyMs       = "$context.responseLatency"
+      itegrationError = "$context.integrationErrorMessage"
+    })
+  }
 }
 
 resource "aws_apigatewayv2_integration" "this" {
@@ -34,4 +62,9 @@ resource "aws_lambda_permission" "this" {
   function_name = aws_lambda_function.this[each.key].function_name
   principal     = "apigateway.amazonaws.com"
   source_arn    = "${aws_apigatewayv2_api.orders.execution_arn}/*/*"
+}
+
+resource "aws_cloudwatch_log_group" "api_access" {
+  name              = "/aws/apigateway/${local.prefix}"
+  retention_in_days = var.log_retention_days
 }
